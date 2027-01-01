@@ -6,12 +6,12 @@ from dotenv import load_dotenv
 from pypdf import PdfReader
 
 # LangChain components for RAG
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 from langchain_groq import ChatGroq
-from langchain_core.prompts import PromptTemplate
-from langchain_core.documents import Document
+from langchain_huggingface import HuggingFaceEmbeddings
+
+from src.document_processing import load_text_file, load_uploaded_document, split_documents
+from src.rag import COLLECTION_NAME, answer_question
 
 # -----------------------------------------------------------------------------
 # 1. Page Configuration & Clean Styling
@@ -89,27 +89,15 @@ if not groq_api_key:
 # 3. Document Text Extractor (PDF & TXT)
 # -----------------------------------------------------------------------------
 def load_document_text(file_source, filename):
-    """Extract text from a PDF or TXT file into LangChain Documents."""
-    docs = []
-    # If text file
+    """Extract text from a PDF or TXT file via the tested src.document_processing pipeline."""
+    if hasattr(file_source, "read_bytes"):
+        raw = file_source.read_bytes()
+    else:
+        raw = file_source.getvalue()
     if filename.lower().endswith(".txt"):
-        if hasattr(file_source, "read_text"):
-            text = file_source.read_text(encoding="utf-8", errors="ignore")
-        else:
-            text = file_source.getvalue().decode("utf-8", errors="ignore")
-        if text.strip():
-            docs.append(Document(page_content=text.strip(), metadata={"source": filename, "page": 1}))
-    # If PDF file
-    elif filename.lower().endswith(".pdf"):
-        if hasattr(file_source, "read_bytes"):
-            reader = PdfReader(str(file_source))
-        else:
-            reader = PdfReader(io.BytesIO(file_source.getvalue()))
-        for page_num, page in enumerate(reader.pages, start=1):
-            text = (page.extract_text() or "").strip()
-            if text:
-                docs.append(Document(page_content=text, metadata={"source": filename, "page": page_num}))
-    return docs
+        text = raw.decode("utf-8", errors="ignore").strip()
+        return load_text_file(text, filename) if text else []
+    return load_uploaded_document(filename, raw)
 
 # -----------------------------------------------------------------------------
 # 4. Embedding Model (Hugging Face sentence-transformers)
@@ -124,29 +112,40 @@ def get_embedding_model():
 # -----------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def build_default_vector_store():
-    """Load all campus documents from the documents folder and create Chroma vector store."""
+    """Load all campus documents and index with cosine similarity for distance-threshold refusal."""
     all_docs = []
     if DOCS_DIR.exists():
         for file in sorted(DOCS_DIR.iterdir()):
             if file.suffix.lower() in [".pdf", ".txt"]:
                 all_docs.extend(load_document_text(file, file.name))
 
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=150)
-    chunks = text_splitter.split_documents(all_docs)
-
+    chunks = split_documents(all_docs, chunk_size=800, chunk_overlap=150)
     embeddings = get_embedding_model()
-    return Chroma.from_documents(chunks, embedding=embeddings)
+    return Chroma.from_documents(
+        chunks,
+        embedding=embeddings,
+        collection_name=COLLECTION_NAME,
+        collection_metadata={"hnsw:space": "cosine"},
+    )
 
 
 def build_vector_store_from_upload(uploaded_file):
-    """Build Chroma index in memory for a user uploaded document."""
-    docs = load_document_text(uploaded_file, uploaded_file.name)
+    """Build cosine-indexed Chroma index in memory for a user uploaded document."""
+    try:
+        docs = load_document_text(uploaded_file, uploaded_file.name)
+    except ValueError as exc:
+        st.error(str(exc))
+        return None
     if not docs:
         return None
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=150)
-    chunks = text_splitter.split_documents(docs)
+    chunks = split_documents(docs, chunk_size=800, chunk_overlap=150)
     embeddings = get_embedding_model()
-    return Chroma.from_documents(chunks, embedding=embeddings)
+    return Chroma.from_documents(
+        chunks,
+        embedding=embeddings,
+        collection_name=COLLECTION_NAME,
+        collection_metadata={"hnsw:space": "cosine"},
+    )
 
 # -----------------------------------------------------------------------------
 # 6. Sidebar: Document Selection & Retrieval Settings
@@ -214,30 +213,7 @@ for msg in st.session_state.messages:
                     st.caption(f'"{s["excerpt"][:200]}..."')
 
 # -----------------------------------------------------------------------------
-# 8. Strict Grounded RAG Prompt Template
-# -----------------------------------------------------------------------------
-prompt_template = PromptTemplate(
-    input_variables=["context", "question"],
-    template="""You are the official Campus Knowledge Assistant.
-Answer the question accurately and clearly using ONLY the information provided in the context below.
-
-Instructions:
-1. Answer directly and politely based strictly on the context.
-2. If the exact information is not in the context, respond clearly:
-   "I couldn't find that information in the uploaded campus documents."
-3. If related information is available (such as ID replacement fee, library rules, or hostel deposit), mention it briefly.
-4. Do not make up facts, dates, percentages, or policies not mentioned in the context.
-
-Context:
-{context}
-
-Question: {question}
-
-Answer:"""
-)
-
-# -----------------------------------------------------------------------------
-# 9. User Input & Streaming Response
+# 8. User Input & Grounded RAG Execution via src.rag.answer_question
 # -----------------------------------------------------------------------------
 user_question = st.chat_input("Ask a question about campus rules, exams, placement...")
 
@@ -251,57 +227,39 @@ if user_question:
     with st.chat_message("user"):
         st.markdown(user_question)
 
-    # Generate assistant answer
+    # Generate grounded response enforcing min_similarity=0.25 cutoff and injection guardrails
     with st.chat_message("assistant"):
         with st.spinner("Searching documents..."):
-            # Step A: Retrieve top-k relevant chunks
-            results = active_db.similarity_search(user_question, k=top_k)
-            
-            # Step B: Combine chunks into formatted context
-            context_text = "\n\n".join([
-                f"[Document: {doc.metadata.get('source', 'Unknown')} | Page: {doc.metadata.get('page', 1)}]\n{doc.page_content}"
-                for doc in results
-            ])
-            
-            # Step C: Prepare Groq LLM call
-            llm = ChatGroq(
-                model=groq_model,
-                temperature=temperature,
-                api_key=groq_api_key
-            )
-            formatted_prompt = prompt_template.format(
-                context=context_text,
-                question=user_question
-            )
+            try:
+                llm = ChatGroq(
+                    model=groq_model,
+                    temperature=temperature,
+                    api_key=groq_api_key,
+                )
+                result = answer_question(
+                    question=user_question,
+                    vector_store=active_db,
+                    llm=llm,
+                    top_k=top_k,
+                    min_similarity=0.25,
+                )
+                full_response = result["answer"]
+                sources_info = result["sources"]
+            except Exception as exc:
+                full_response = f"Unable to complete query cleanly ({type(exc).__name__})."
+                sources_info = []
 
-            # Step D: Stream response live
-            response_placeholder = st.empty()
-            full_response = ""
-            for chunk in llm.stream(formatted_prompt):
-                if chunk.content:
-                    full_response += chunk.content
-                    response_placeholder.markdown(full_response + "▌")
-            response_placeholder.markdown(full_response)
-
-            # Step E: Format and display citations
-            sources_info = [
-                {
-                    "source": doc.metadata.get("source", "Campus Document"),
-                    "page": doc.metadata.get("page", 1),
-                    "excerpt": doc.page_content
-                }
-                for doc in results
-            ]
+            st.markdown(full_response)
 
             if show_sources and sources_info:
                 with st.expander("📚 View Document Sources"):
                     for i, s in enumerate(sources_info, 1):
-                        st.markdown(f"**Passage {i}:** `{s['source']}` (Page {s['page']})")
+                        sim_pct = f" · sim {s['similarity']:.2f}" if "similarity" in s else ""
+                        st.markdown(f"**Passage {i}:** `{s['source']}` (Page {s.get('page', 1)}{sim_pct})")
                         st.caption(f'"{s["excerpt"][:200]}..."')
 
-            # Append assistant message to chat history
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": full_response,
-                "sources": sources_info
+                "sources": sources_info,
             })

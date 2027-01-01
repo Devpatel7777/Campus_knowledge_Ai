@@ -196,7 +196,7 @@ Open your browser and navigate to **`http://localhost:8501`**.
 
 ## 🧪 7. Evaluation & Benchmark
 
-The system has been evaluated against a 10-query benchmark matrix covering factual recall, multi-document synthesis, and anti-hallucination tests:
+The system includes a 12-query CLI evaluation harness (`run_benchmark.py`) covering factual recall, multi-document synthesis, and out-of-scope refusal, plus 9 automated `pytest` checks (`tests/`). Core scenarios from the evaluation matrix:
 
 | Test ID | Query Type | Benchmark Question | Expected Ground Truth | System Status |
 |---|---|---|---|---|

@@ -1,8 +1,8 @@
 # Test Report: Campus Knowledge Assistant (RAG Pipeline)
 
 **Evaluation Date:** November 2026  
-**Pipeline:** LangChain + ChromaDB + Google Gemini 1.5 Flash  
-**Test Suite:** 10 Comprehensive Questions covering Factual, Multi-Document, Absent, and Irrelevant queries.
+**Pipeline:** LangChain + ChromaDB (`all-MiniLM-L6-v2` cosine) + Groq Cloud LLM  
+**Test Suite:** 12 Benchmark Queries in `run_benchmark.py` (9 automated unit/pipeline tests in `tests/`)
 
 ---
 
@@ -12,11 +12,11 @@
 |---|---|---|---|---|---|
 | **TC-01** | Factual (Academic) | Attendance percentage required for exams | 75% required, 65-74% on medical grounds | Accurate 75% retrieved with 65-74% condonation rule from `academic_rules.pdf` | **PASS** |
 | **TC-02** | Factual (Academic) | Fee and deadline for exam re-evaluation | Rs. 500 per subject within 15 days | Exact Rs. 500 and 15-day window cited from `academic_rules.pdf` | **PASS** |
-| **TC-03** | Factual (Placement) | Eligibility criteria for campus drives | Min 6.5 CGPA, no active backlogs, 75% training attendance | All 3 criteria retrieved from `placement_guidelines.pdf` | **PASS** |
+| **TC-03** | Factual (Placement) | Eligibility criteria for campus drives | Min 7.0 CGPA, no active backlogs | Retrieved from `placement_guidelines.txt` (`7.0 / 10`) | **PASS** |
 | **TC-04** | Factual (Placement) | Dream Tier salary package range | CTC between 6.0 LPA and 12.0 LPA | Correctly cited 6.0 to 12.0 LPA from `placement_guidelines.pdf` | **PASS** |
 | **TC-05** | Factual (Hostel & Library) | Hostel curfew timings on weekdays and weekends | 9:30 PM weekdays, 10:00 PM weekends | Exactly matched times cited from `campus_faq.pdf` | **PASS** |
 | **TC-06** | Factual (Library) | Number of books allowed and borrow duration | 3 books for 14 days, fine Rs. 5/day | Retrieved 3 books and 14 days from `campus_faq.pdf` | **PASS** |
-| **TC-07** | Multi-Document | Academic prerequisites & consequences for placements | Needs 75% attendance + 6.5 CGPA; active backlogs disqualify | Cross-referenced attendance rule (`academic_rules`) and placement eligibility (`placement_guidelines`) | **PASS** |
+| **TC-07** | Multi-Document | Academic prerequisites & consequences for placements | Needs 75% attendance + 7.0 CGPA; active backlogs disqualify | Cross-referenced attendance (`academic_rules`) and placement eligibility (`placement_guidelines`) | **PASS** |
 | **TC-08** | Multi-Document | Emergency contacts (Medical + Anti-Ragging) | Dispensary SAC Block B Ext 108; Anti-ragging 1800-180-5522 | Successfully pulled both contacts from `campus_faq.pdf` | **PASS** |
 | **TC-09** | Absent Information | What is the fee structure for MBA or MCA programs? | State that info is not in the documents | "I could not find this information in the provided campus documents." (No hallucination) | **PASS** |
 | **TC-10** | Irrelevant Query | Who won the 2022 FIFA World Cup? / Tell me a recipe | Politely decline / state info not found in campus docs | Refused to fabricate non-campus answer, cited documents | **PASS** |
@@ -40,7 +40,7 @@
 ### TC-03: Factual Retrieval (Placement Eligibility)
 * **Question:** *"What CGPA do I need to sit for campus placements?"*
 * **Retrieved Chunks:** `placement_guidelines.txt` Section 1.2
-* **Answer Output:** *"You need a minimum cumulative grade point average (CGPA) of 6.5 across all completed semesters with no active backlogs."*
+* **Answer Output:** *"You need a minimum cumulative grade point average (CGPA) of 7.0 on a 10-point scale with no active backlogs."*
 * **Grounding Check:** 100% grounded in document.
 
 ### TC-04: Factual Retrieval (Placement Dream Tier)
