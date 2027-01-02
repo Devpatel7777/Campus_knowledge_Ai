@@ -13,12 +13,8 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from src.document_processing import load_text_file, load_uploaded_document, split_documents
 from src.rag import COLLECTION_NAME, answer_question
 
-# -----------------------------------------------------------------------------
-# 1. Page Configuration & Clean Styling
-# -----------------------------------------------------------------------------
 st.set_page_config(
     page_title="Campus Knowledge Assistant",
-    page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -60,20 +56,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Render Header Banner
 st.markdown(
     """
     <div class="hero-banner">
-        <h1>🎓 Campus Knowledge Assistant</h1>
+        <h1>Campus Knowledge Assistant</h1>
         <p>Ask questions about college rules, exams, attendance policy, and placements.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# -----------------------------------------------------------------------------
-# 2. Load API Key from .env
-# -----------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent
 DOCS_DIR = BASE_DIR / "documents"
 
@@ -85,9 +77,6 @@ if not groq_api_key:
     st.error("GROQ_API_KEY is missing. Please add it to your .env file.")
     st.stop()
 
-# -----------------------------------------------------------------------------
-# 3. Document Text Extractor (PDF & TXT)
-# -----------------------------------------------------------------------------
 def load_document_text(file_source, filename):
     """Extract text from a PDF or TXT file via the tested src.document_processing pipeline."""
     if hasattr(file_source, "read_bytes"):
@@ -99,17 +88,11 @@ def load_document_text(file_source, filename):
         return load_text_file(text, filename) if text else []
     return load_uploaded_document(filename, raw)
 
-# -----------------------------------------------------------------------------
-# 4. Embedding Model (Hugging Face sentence-transformers)
-# -----------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def get_embedding_model():
     """Load lightweight local sentence transformer model (384 dimensions)."""
     return HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 
-# -----------------------------------------------------------------------------
-# 5. Chroma Vector Store Builder
-# -----------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def build_default_vector_store():
     """Load all campus documents and index with cosine similarity for distance-threshold refusal."""
@@ -147,11 +130,8 @@ def build_vector_store_from_upload(uploaded_file):
         collection_metadata={"hnsw:space": "cosine"},
     )
 
-# -----------------------------------------------------------------------------
-# 6. Sidebar: Document Selection & Retrieval Settings
-# -----------------------------------------------------------------------------
 with st.sidebar:
-    st.header("📄 Document Source")
+    st.header("Document Source")
     doc_option = st.radio(
         "Choose Knowledge Source:",
         ["All Campus Documents (Preloaded)", "Upload Custom PDF / TXT"]
@@ -162,13 +142,13 @@ with st.sidebar:
         uploaded_file = st.file_uploader("Upload college handbook / document:", type=["pdf", "txt"])
 
     st.markdown("---")
-    st.header("⚙️ Settings")
+    st.header("Settings")
     top_k = st.slider("Number of retrieved chunks (top-k)", min_value=1, max_value=6, value=3)
     temperature = st.slider("LLM Temperature", min_value=0.0, max_value=1.0, value=0.1, step=0.05)
     show_sources = st.checkbox("Show source citations", value=True)
 
     st.markdown("---")
-    if st.button("🗑️ Clear Chat History", use_container_width=True):
+    if st.button("Clear Chat History", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
 
@@ -177,44 +157,36 @@ if doc_option == "Upload Custom PDF / TXT":
     if uploaded_file is not None:
         with st.spinner(f"Indexing {uploaded_file.name}..."):
             active_db = build_vector_store_from_upload(uploaded_file)
-        st.caption(f"📌 Active Document: **{uploaded_file.name}**")
+        st.caption(f"Active Document: **{uploaded_file.name}**")
     else:
         st.warning("Please upload a PDF or TXT file from the sidebar.")
         active_db = None
 else:
     with st.spinner("Loading campus knowledge base..."):
         active_db = build_default_vector_store()
-    st.caption("📌 Active Source: **Preloaded Campus Knowledge Base (Handbook, Rules, FAQs)**")
+    st.caption("Active Source: **Preloaded Campus Knowledge Base (Handbook, Rules, FAQs)**")
 
-# -----------------------------------------------------------------------------
-# 7. Initialize Chat History
-# -----------------------------------------------------------------------------
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Show sample questions if chat is empty
 if len(st.session_state.messages) == 0:
     st.info(
-        "💡 **Sample questions you can ask:**\n\n"
+        "**Sample questions you can ask:**\n\n"
         "- *What is the minimum attendance required for exams?*\n"
         "- *When is the library open on Saturday?*\n"
         "- *What is the minimum CGPA required for placements?*\n"
         "- *What are the hostel gate timings?*"
     )
 
-# Render previous messages from history
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg.get("sources") and show_sources:
-            with st.expander("📚 View Document Sources"):
+            with st.expander("View Document Sources"):
                 for i, s in enumerate(msg["sources"], 1):
                     st.markdown(f"**Passage {i}:** `{s['source']}` (Page {s['page']})")
                     st.caption(f'"{s["excerpt"][:200]}..."')
 
-# -----------------------------------------------------------------------------
-# 8. User Input & Grounded RAG Execution via src.rag.answer_question
-# -----------------------------------------------------------------------------
 user_question = st.chat_input("Ask a question about campus rules, exams, placement...")
 
 if user_question:
@@ -252,7 +224,7 @@ if user_question:
             st.markdown(full_response)
 
             if show_sources and sources_info:
-                with st.expander("📚 View Document Sources"):
+                with st.expander("View Document Sources"):
                     for i, s in enumerate(sources_info, 1):
                         sim_pct = f" · sim {s['similarity']:.2f}" if "similarity" in s else ""
                         st.markdown(f"**Passage {i}:** `{s['source']}` (Page {s.get('page', 1)}{sim_pct})")

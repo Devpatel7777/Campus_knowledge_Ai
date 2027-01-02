@@ -1,4 +1,4 @@
-# 🎓 Campus Knowledge Assistant — PDF & Multi-Document RAG Chatbot
+# Campus Knowledge Assistant — Multi-PDF Document RAG Chatbot
 
 <p align="center">
   <img width="1024" height="468" alt="Campus Knowledge Assistant UI Preview" src="https://github.com/user-attachments/assets/0f6849af-d8f4-4370-8865-dca4f929bef9" />
@@ -19,24 +19,11 @@
 
 ---
 
-## 📋 Table of Contents
-- [📌 1. Project Overview](#-1-project-overview)
-- [🚀 2. Key Features](#-2-key-features)
-- [🏛️ 3. System Architecture](#️-3-system-architecture)
-- [🛠️ 4. Technology Stack](#️-4-technology-stack)
-- [📁 5. Directory Structure](#-5-directory-structure)
-- [⚡ 6. Installation & Quickstart](#-6-installation--quickstart)
-- [🧪 7. Evaluation & Benchmark](#-7-evaluation--benchmark)
-- [🔒 8. Security & Privacy](#-8-security--privacy)
-- [📜 9. License](#-9-license)
+## Overview
 
----
+**Campus Knowledge Assistant** is a source-grounded Retrieval-Augmented Generation (RAG) chatbot designed for searching campus handbooks, academic policies, exam rules, placement guidelines, and student FAQs.
 
-## 📌 1. Project Overview
-
-**Campus Knowledge Assistant** is an intelligent, context-grounded conversational agent engineered to solve the problem of navigating scattered campus handbooks, academic policies, exam rules, placement guidelines, and student services documentation.
-
-Standard Large Language Models often suffer from knowledge cut-offs and factual hallucinations when queried about specific institutional rules. This system resolves that limitation through a rigorous **Retrieval-Augmented Generation (RAG)** pipeline:
+Standard LLMs hallucinate specific institutional rules, deadlines, or cutoffs. This project uses a grounded retrieval pipeline backed by **ChromaDB** and **Groq**:
 
 1. **Document Ingestion:** Ingests official institutional documents in both PDF and plain text (TXT) formats.
 2. **Semantic Chunking:** Deconstructs continuous document text into semantically cohesive passages using sliding-window chunking (800 characters with 150-character overlap).
@@ -49,7 +36,7 @@ Standard Large Language Models often suffer from knowledge cut-offs and factual 
 
 ---
 
-## 🚀 2. Key Features
+## Key Features
 
 - **Multi-Document Knowledge Base:** Preloaded with essential campus documentation (Academic Rules, Placement Guidelines, Campus FAQs, and Student Handbooks).
 - **Dynamic File Ingestion:** Drag-and-drop file uploader enabling real-time indexing of custom PDF and TXT files.
@@ -62,7 +49,7 @@ Standard Large Language Models often suffer from knowledge cut-offs and factual 
 
 ---
 
-## 🏛️ 3. System Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
@@ -86,7 +73,7 @@ flowchart TD
 
 ---
 
-## 🛠️ 4. Technology Stack
+## Technology Stack
 
 | Layer | Technology | Specification / Role |
 |---|---|---|
@@ -96,58 +83,51 @@ flowchart TD
 | **Embeddings** | Hugging Face / Sentence-Transformers | `all-MiniLM-L6-v2` (384 dimensions, local CPU inference) |
 | **Vector Storage** | ChromaDB | Persistent local vector store with nearest-neighbor search |
 | **LLM Inference** | Groq Cloud API | High-throughput model execution (`openai/gpt-oss-120b`) |
-| **Document Parsing** | pypdf | Robust multi-page PDF text extraction |
+| **Document Parsing** | pypdf | Multi-page PDF text extraction |
 | **Testing** | Pytest | Automated unit, chunking, and pipeline test suite |
 
 ---
 
-## 📁 5. Directory Structure
+## Directory Structure
 
 ```text
-CampusKnowledgeAssistant/
-│
-├── app.py                      # Streamlit application entry point
+Campus_knowledge_Ai/
+├── app.py                      # Streamlit application entrypoint
 ├── requirements.txt            # Python package dependencies
 ├── README.md                   # Project documentation
-├── .env.example                # Environment variable configuration template
-├── .gitignore                  # Git exclusions (API keys, databases, caches)
-├── architecture.png            # Visual architecture diagram
-├── pytest.ini                  # Pytest configuration settings
-├── DEMO_SCRIPT.md              # Live demonstration and viva walkthrough guide
-├── presentation_slides.md      # Project presentation outline
-├── presentation.pptx           # PowerPoint slide deck
-├── run_benchmark.py            # Automated 12-question CLI evaluation runner
-│
-├── documents/                  # Preloaded institutional documents
-│   ├── academic_policy.pdf & .txt
-│   ├── placement_guidelines.pdf & .txt
-│   ├── student_faq.pdf & .txt
-│   ├── academic_rules.pdf & .txt
-│   ├── campus_faq.pdf & .txt
-│   └── Campus_Handbook_Sample.pdf # 11-page sample student handbook
-│
-├── src/                        # Modular pipeline components
+├── .env.example                # Environment variable template
+├── .gitignore                  # Git exclusions
+├── architecture.png            # Architecture diagram
+├── pytest.ini                  # Pytest configuration
+├── run_benchmark.py            # Automated 12-question evaluation runner
+├── documents/                  # Sample campus documents (.pdf and .txt)
+│   ├── academic_policy.pdf / .txt
+│   ├── placement_guidelines.pdf / .txt
+│   ├── student_faq.pdf / .txt
+│   ├── academic_rules.pdf / .txt
+│   ├── campus_faq.pdf / .txt
+│   └── information.pdf
+├── src/
 │   ├── __init__.py
-│   ├── document_processing.py  # Text extraction and chunking utilities
-│   └── rag.py                  # ChromaDB interface and RAG pipeline helpers
-│
-└── tests/                      # Automated test suite
-    ├── conftest.py             # Test environment isolation
+│   ├── document_processing.py  # Extraction and recursive chunking
+│   └── rag.py                  # ChromaDB vector store and grounded generation
+└── tests/
+    ├── conftest.py
     ├── test_document_processing.py
     ├── test_pipeline.py
-    ├── test_rag.py             # Retrieval and anti-hallucination unit tests
-    ├── test_questions.md       # Benchmark evaluation test cases
-    └── test_report.md          # Comprehensive evaluation report
+    ├── test_rag.py
+    ├── test_questions.md       # Benchmark evaluation queries
+    └── test_report.md          # 12-query benchmark evaluation report
 ```
 
 ---
 
-## ⚡ 6. Installation & Quickstart
+## Installation & Quickstart
 
 ### 1. Clone the Repository
 ```bash
-git clone <your-repository-url>
-cd CampusKnowledgeAssistant
+git clone https://github.com/Devpatel7777/Campus_knowledge_Ai.git
+cd Campus_knowledge_Ai
 ```
 
 ### 2. Set Up a Virtual Environment
@@ -184,7 +164,7 @@ GROQ_MODEL=openai/gpt-oss-120b
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 EMBEDDING_DEVICE=cpu
 ```
-> 💡 *API keys can be obtained free of charge from the [Groq Console](https://console.groq.com).*
+> *Note: A free Groq API key can be created from the [Groq Console](https://console.groq.com).*
 
 ### 5. Run the Application
 ```bash
@@ -194,7 +174,7 @@ Open your browser and navigate to **`http://localhost:8501`**.
 
 ---
 
-## 🧪 7. Evaluation & Benchmark
+## Evaluation & Benchmark
 
 The system includes a 12-query CLI evaluation harness (`run_benchmark.py`) covering factual recall, multi-document synthesis, and out-of-scope refusal, plus 9 automated `pytest` checks (`tests/`). Core scenarios from the evaluation matrix:
 
@@ -224,7 +204,7 @@ python run_benchmark.py
 
 ---
 
-## 🔒 8. Security & Privacy
+## Security & Privacy
 
 - **Zero Credential Leakage:** Sensitive keys are restricted to `.env`, which is strictly excluded via `.gitignore`.
 - **Local Embeddings:** Text vectorization occurs entirely on local hardware; document contents are never transmitted to third-party embedding APIs.

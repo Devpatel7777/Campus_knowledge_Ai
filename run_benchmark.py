@@ -27,9 +27,9 @@ from langchain_groq import ChatGroq
 
 
 def run_benchmark():
-    print("=" * 78)
-    print("🎓 CAMPUS KNOWLEDGE ASSISTANT - AUTOMATED BENCHMARK EVALUATION")
-    print("=" * 78)
+    print("-" * 78)
+    print("CAMPUS KNOWLEDGE ASSISTANT - AUTOMATED BENCHMARK EVALUATION")
+    print("-" * 78)
     
     docs_dir = BASE_DIR / "documents"
     print(f"\n[1/4] Ingesting documents from: {docs_dir}")
@@ -101,8 +101,8 @@ def run_benchmark():
         print(f"TC-{q_id:<2} | {category:<13} | {top_sim:<10} | {status_str:<10} | {query[:38]}...")
 
     print("-" * 78)
-    print(f"\n🎉 BENCHMARK RESULTS: {passed_count}/{len(questions)} TEST CASES PASSED ({(passed_count/len(questions))*100:.0f}% ACCURACY)")
-    print("=" * 78)
+    print(f"\nBENCHMARK RESULTS: {passed_count}/{len(questions)} TEST CASES PASSED ({(passed_count/len(questions))*100:.0f}% ACCURACY)")
+    print("-" * 78)
 
 
 if __name__ == "__main__":
